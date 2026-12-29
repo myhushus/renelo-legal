@@ -22,8 +22,9 @@ The site is deployed from `public/` through GitHub Pages.
 ## App-language links
 
 The app selects destinations from its current resource locale, independently of
-system/browser language. The thirteen supported languages are
-`en`, `ko`, `es`, `fr`, `pt-BR`, `id`, `de`, `ja`, `hi`, `bn`, `mr`, `te`, `ta`.
+system/browser language. The fourteen supported Legal languages are
+`en`, `ko`, `es`, `fr`, `pt-BR`, `id`, `de`, `ja`, `hi`, `bn`, `mr`, `te`, `ta`, `tr`. Browser and Android Turkish locales such as
+`tr-TR` use the `tr` document paths.
 
 - Terms: `/terms/{language}/v1.1/`
 - Privacy: `/privacy/{language}/v1.0/`
@@ -39,9 +40,10 @@ Run `node tests/legal.cjs` with Playwright available on the Node module path and
 Chromium installed. `CHROME_EXECUTABLE` can select an existing browser;
 `LEGAL_QA_DIR` optionally writes screenshots and JSON evidence to an external
 development output directory. The script serves only local `public/` on a random
-loopback port; it does not contact the live site or deploy.
+loopback port by default. Set `LEGAL_BASE_URL=https://renelo.meroviq.com`
+to check the deployed pages, including HTTP link resolution. The script does not deploy.
 
 Checks cover generic URL compatibility, manual no-JavaScript language links,
 narrow and large-text layouts for all languages, explicit app-language
-URLs against English/Hindi/French browser locales, and all local link/fragment
+URLs against English, Hindi, French and Turkish browser locales, and all local link/fragment
 targets. Browser routing/layout checks do not replace native legal review.
