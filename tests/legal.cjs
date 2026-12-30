@@ -25,11 +25,11 @@ function startServer(){return new Promise(resolve=>server.listen(0,'127.0.0.1',(
 function walk(dir){return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(pathModule.join(dir,e.name)):[pathModule.join(dir,e.name)]);}
 (async()=>{
 const browser=await chromium.launch({headless:true, ...(process.env.CHROME_EXECUTABLE ? {executablePath:process.env.CHROME_EXECUTABLE} : {})});
-const addedLanguages=['bn','mr','te','ta','tr'];
+const addedLanguages=['bn','mr','te','ta','tr','vi'];
 const languages=['en','ko','es','fr','pt-BR','id','de','ja','hi',...addedLanguages];
 const errors=[],results=[]; const base=liveBase||await startServer();
 try {
-for(const [locale,lang] of [['hi','hi'],['hi-IN','hi'],['hi-US','hi'],['en-IN','en'],['en-US','en'],['ko-KR','ko'],['es-ES','es'],['fr-FR','fr'],['pt-BR','pt-BR'],['pt-PT','en'],['id-ID','id'],['de-DE','de'],['ja-JP','ja'],...addedLanguages.map(lang=>[lang,lang]),['bn-BD','bn'],['bn-IN','bn'],['mr-IN','mr'],['te-IN','te'],['ta-IN','ta'],['ta-LK','ta'],['tr-TR','tr'],['tr-CY','tr'],['it-IT','en']]) {
+for(const [locale,lang] of [['hi','hi'],['hi-IN','hi'],['hi-US','hi'],['en-IN','en'],['en-US','en'],['ko-KR','ko'],['es-ES','es'],['fr-FR','fr'],['pt-BR','pt-BR'],['pt-PT','en'],['id-ID','id'],['de-DE','de'],['ja-JP','ja'],...addedLanguages.map(lang=>[lang,lang]),['bn-BD','bn'],['bn-IN','bn'],['mr-IN','mr'],['te-IN','te'],['ta-IN','ta'],['ta-LK','ta'],['tr-TR','tr'],['tr-CY','tr'],['vi-VN','vi'],['vi-US','vi'],['it-IT','en']]) {
  const c=await browser.newContext({locale}),p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));
  for(const k of ['terms','privacy']){await p.goto(`${base}/${k}/`);await p.waitForURL(base+documentPath(k,lang));results.push({locale,k,path:new URL(p.url()).pathname});}
  await c.close();
@@ -38,14 +38,14 @@ const c=await browser.newContext({locale:'hi-IN'}),p=await c.newPage();
 for(const lang of languages)for(const kind of ['terms','privacy','licenses']) {
  const path=kind==='licenses'?'/licenses/'+(lang==='en'?'':'#'+lang):documentPath(kind,lang);
  await p.goto(base+path);
- for(const [width,height] of [[320,320],[320,480],[800,360],[1280,900]])for(const scale of [1,2,3.2]) {
+ for(const [width,height] of [[320,320],[320,480],[540,720],[800,360],[1280,900]])for(const scale of [1,2,3.2]) {
   await p.setViewportSize({width,height});
   await p.evaluate(size=>{document.documentElement.style.fontSize=size+'%';},scale*100);
   if(kind==='licenses'&&lang!=='en')await p.locator('#'+lang).scrollIntoViewIfNeeded();
   const dims=await p.evaluate(()=>({vw:innerWidth,sw:document.documentElement.scrollWidth,lang:document.documentElement.lang}));
   if(dims.sw>dims.vw)errors.push({kind,width,height,scale,...dims,appLocale:lang});
   results.push({kind,width,height,scale,...dims,appLocale:lang});
-  if(out&&['tr','ko','ta'].includes(lang)&&width===320&&height===480&&scale===2)await p.screenshot({path:`${out}/${kind}-${lang}-large.png`});
+  if(out&&['tr','ko','ta','vi'].includes(lang)&&width===320&&height===480&&scale===2)await p.screenshot({path:`${out}/${kind}-${lang}-large.png`});
  }
 }
 await p.emulateMedia({colorScheme:'dark'});await p.goto(base+'/privacy/hi/v1.0/');if(out)await p.screenshot({path:out+'/privacy-hi-dark.png'});
@@ -56,22 +56,26 @@ for(const k of ['privacy','terms']) for(const lang of languages) {
  await np.locator('a[lang="'+lang+'"]').click();
  if(np.url()!==base+documentPath(k,lang))errors.push('manual link '+k+'/'+lang);
 }
-// Turkish contextual navigation works without a browser-language redirect.
-await np.goto(base+'/');
-const turkish = np.locator('li[lang="tr"]');
-if(await turkish.locator('a').count()!==3)errors.push('Turkish home links');
-await turkish.locator('a[href="/terms/tr/v1.1/"]').click();
-await np.locator('nav a[href="/privacy/tr/v1.0/"]').click();
-await np.locator('nav a[href="/licenses/#tr"]').click();
-if(np.url()!==base+'/licenses/#tr'||await np.locator('section#tr[lang="tr"]').count()!==1) {
- errors.push('Turkish legal navigation');
+// Contextual links from the home page and license sections work with scripts disabled.
+for (const lang of ['tr','vi']) {
+ await np.goto(base+'/');
+ const links=np.locator(`li[lang="${lang}"]`);
+ if(await links.locator('a').count()!==3)errors.push({lang,error:'missing home links'});
+ const terms=documentPath('terms',lang), privacy=documentPath('privacy',lang), licenses='/licenses/#'+lang;
+ await links.locator(`a[href="${terms}"]`).click();
+ await np.locator(`nav a[href="${privacy}"]`).click();
+ await np.locator(`nav a[href="${licenses}"]`).click();
+ if(np.url()!==base+licenses||await np.locator(`section#${lang}[lang="${lang}"]`).count()!==1) {
+  errors.push({lang,error:'wrong contextual license link'});
+ }
+ await np.locator(`#${lang} a[href="${terms}"]`).click();
+ if(np.url()!==base+terms)errors.push({lang,error:'wrong license backlink'});
+ results.push({lang,terms,privacy,licenses,javaScriptEnabled:false});
 }
-await np.locator('#tr a[href="/terms/tr/v1.1/"]').click();
-if(np.url()!==base+documentPath('terms','tr'))errors.push('Turkish license backlink');
 await nojs.close();
 
 // Explicit app destinations must not redirect according to browser language.
-for(const browserLocale of ['en-IN','hi-IN','fr-FR','tr-TR']) {
+for(const browserLocale of ['en-IN','hi-IN','fr-FR','tr-TR','vi-VN']) {
  const context=await browser.newContext({locale:browserLocale}), page=await context.newPage();
  for(const appLocale of languages) for(const kind of ['terms','privacy','licenses']) {
   const path=kind==='licenses'?'/licenses/'+(appLocale==='en'?'':'#'+appLocale):documentPath(kind,appLocale);
@@ -104,6 +108,10 @@ for(const file of walk(publicRoot).filter(f=>f.endsWith('.html'))) {
  const path='/'+pathModule.relative(publicRoot,file).split(pathModule.sep).join('/');
  await p.goto(base+path);
  const hrefs=await p.locator('[href]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href')));
+ const document = path.match(/^\/(terms|privacy)\/(?!vi\/)[^/]+\/(v[\d.]+)\/index\.html$/);
+ if(document&&!hrefs.includes(`/${document[1]}/vi/${document[2]}/`)) {
+  errors.push({path,error:'missing Vietnamese language selection'});
+ }
  for(const href of hrefs) {
   const url=new URL(href,base+path); if(url.origin!==base)continue;
   liveDestinations.add(url.pathname+url.search);

@@ -22,9 +22,9 @@ The site is deployed from `public/` through GitHub Pages.
 ## App-language links
 
 The app selects destinations from its current resource locale, independently of
-system/browser language. The fourteen supported Legal languages are
-`en`, `ko`, `es`, `fr`, `pt-BR`, `id`, `de`, `ja`, `hi`, `bn`, `mr`, `te`, `ta`, `tr`. Browser and Android Turkish locales such as
-`tr-TR` use the `tr` document paths.
+system/browser language. The fifteen supported Legal languages are
+`en`, `ko`, `es`, `fr`, `pt-BR`, `id`, `de`, `ja`, `hi`, `bn`, `mr`, `te`, `ta`, `tr`, `vi`. Browser and Android locales such as `tr-TR`
+and `vi-VN` use the `tr` and `vi` document paths, respectively.
 
 - Terms: `/terms/{language}/v1.1/`
 - Privacy: `/privacy/{language}/v1.0/`
@@ -45,5 +45,5 @@ to check the deployed pages, including HTTP link resolution. The script does not
 
 Checks cover generic URL compatibility, manual no-JavaScript language links,
 narrow and large-text layouts for all languages, explicit app-language
-URLs against English, Hindi, French and Turkish browser locales, and all local link/fragment
+URLs against English, Hindi, French, Turkish and Vietnamese browser locales, and all local link/fragment
 targets. Browser routing/layout checks do not replace native legal review.
