@@ -25,11 +25,11 @@ function startServer(){return new Promise(resolve=>server.listen(0,'127.0.0.1',(
 function walk(dir){return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(pathModule.join(dir,e.name)):[pathModule.join(dir,e.name)]);}
 (async()=>{
 const browser=await chromium.launch({headless:true, ...(process.env.CHROME_EXECUTABLE ? {executablePath:process.env.CHROME_EXECUTABLE} : {})});
-const addedLanguages=['bn','mr','te','ta','tr','vi'];
+const addedLanguages=['bn','mr','te','ta','tr','vi','ms'];
 const languages=['en','ko','es','fr','pt-BR','id','de','ja','hi',...addedLanguages];
 const errors=[],results=[]; const base=liveBase||await startServer();
 try {
-for(const [locale,lang] of [['hi','hi'],['hi-IN','hi'],['hi-US','hi'],['en-IN','en'],['en-US','en'],['ko-KR','ko'],['es-ES','es'],['fr-FR','fr'],['pt-BR','pt-BR'],['pt-PT','en'],['id-ID','id'],['de-DE','de'],['ja-JP','ja'],...addedLanguages.map(lang=>[lang,lang]),['bn-BD','bn'],['bn-IN','bn'],['mr-IN','mr'],['te-IN','te'],['ta-IN','ta'],['ta-LK','ta'],['tr-TR','tr'],['tr-CY','tr'],['vi-VN','vi'],['vi-US','vi'],['it-IT','en']]) {
+for(const [locale,lang] of [['hi','hi'],['hi-IN','hi'],['hi-US','hi'],['en-IN','en'],['en-US','en'],['ko-KR','ko'],['es-ES','es'],['fr-FR','fr'],['pt-BR','pt-BR'],['pt-PT','en'],['id-ID','id'],['de-DE','de'],['ja-JP','ja'],...addedLanguages.map(lang=>[lang,lang]),['bn-BD','bn'],['bn-IN','bn'],['mr-IN','mr'],['te-IN','te'],['ta-IN','ta'],['ta-LK','ta'],['tr-TR','tr'],['tr-CY','tr'],['vi-VN','vi'],['vi-US','vi'],['ms-MY','ms'],['ms-BN','ms'],['it-IT','en']]) {
  const c=await browser.newContext({locale}),p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));
  for(const k of ['terms','privacy']){await p.goto(`${base}/${k}/`);await p.waitForURL(base+documentPath(k,lang));results.push({locale,k,path:new URL(p.url()).pathname});}
  await c.close();
@@ -45,7 +45,7 @@ for(const lang of languages)for(const kind of ['terms','privacy','licenses']) {
   const dims=await p.evaluate(()=>({vw:innerWidth,sw:document.documentElement.scrollWidth,lang:document.documentElement.lang}));
   if(dims.sw>dims.vw)errors.push({kind,width,height,scale,...dims,appLocale:lang});
   results.push({kind,width,height,scale,...dims,appLocale:lang});
-  if(out&&['tr','ko','ta','vi'].includes(lang)&&width===320&&height===480&&scale===2)await p.screenshot({path:`${out}/${kind}-${lang}-large.png`});
+  if(out&&['tr','ko','ta','vi','ms'].includes(lang)&&width===320&&height===480&&scale===2)await p.screenshot({path:`${out}/${kind}-${lang}-large.png`});
  }
 }
 await p.emulateMedia({colorScheme:'dark'});await p.goto(base+'/privacy/hi/v1.0/');if(out)await p.screenshot({path:out+'/privacy-hi-dark.png'});
@@ -57,7 +57,7 @@ for(const k of ['privacy','terms']) for(const lang of languages) {
  if(np.url()!==base+documentPath(k,lang))errors.push('manual link '+k+'/'+lang);
 }
 // Contextual links from the home page and license sections work with scripts disabled.
-for (const lang of ['tr','vi']) {
+for (const lang of ['tr','vi','ms']) {
  await np.goto(base+'/');
  const links=np.locator(`li[lang="${lang}"]`);
  if(await links.locator('a').count()!==3)errors.push({lang,error:'missing home links'});
@@ -75,7 +75,7 @@ for (const lang of ['tr','vi']) {
 await nojs.close();
 
 // Explicit app destinations must not redirect according to browser language.
-for(const browserLocale of ['en-IN','hi-IN','fr-FR','tr-TR','vi-VN']) {
+for(const browserLocale of ['en-IN','hi-IN','fr-FR','tr-TR','vi-VN','ms-MY']) {
  const context=await browser.newContext({locale:browserLocale}), page=await context.newPage();
  for(const appLocale of languages) for(const kind of ['terms','privacy','licenses']) {
   const path=kind==='licenses'?'/licenses/'+(appLocale==='en'?'':'#'+appLocale):documentPath(kind,appLocale);
@@ -108,9 +108,14 @@ for(const file of walk(publicRoot).filter(f=>f.endsWith('.html'))) {
  const path='/'+pathModule.relative(publicRoot,file).split(pathModule.sep).join('/');
  await p.goto(base+path);
  const hrefs=await p.locator('[href]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href')));
- const document = path.match(/^\/(terms|privacy)\/(?!vi\/)[^/]+\/(v[\d.]+)\/index\.html$/);
- if(document&&!hrefs.includes(`/${document[1]}/vi/${document[2]}/`)) {
-  errors.push({path,error:'missing Vietnamese language selection'});
+ const document = path.match(/^\/(terms|privacy)\/([^/]+)\/(v[\d.]+)\/index\.html$/);
+ if(document) {
+  const [, kind, language, version] = document;
+  for(const alternate of ['vi','ms']) {
+   if(language!==alternate&&!hrefs.includes(`/${kind}/${alternate}/${version}/`)) {
+    errors.push({path,alternate,error:'missing language selection'});
+   }
+  }
  }
  for(const href of hrefs) {
   const url=new URL(href,base+path); if(url.origin!==base)continue;
